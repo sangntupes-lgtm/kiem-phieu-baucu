@@ -1,0 +1,31 @@
+KIỂM ĐẾM PHIẾU BẦU MOBILE PRO V3.6 – BẢN HOÀN THIỆN
+=====================================================
+
+BƯỚC CUỐI ĐÃ CẬP NHẬT
+Khi bấm xuất PDF, phần mềm hỏi:
+
+- LƯU VÀO MÁY
+  Mở cửa sổ chọn thư mục trên điện thoại để lưu PDF.
+
+- CHIA SẺ
+  Mở bảng chia sẻ Android để gửi qua Zalo, Messenger, Gmail,
+  Google Drive hoặc ứng dụng khác.
+
+- HỦY
+  Đóng hộp thoại và không thực hiện thao tác.
+
+PDF vẫn giữ đầy đủ:
+- Tên và đơn vị cuộc bầu cử.
+- Ngày giờ tạo, cập nhật và xuất báo cáo.
+- Tổng số phiếu, hợp lệ, không hợp lệ và phiếu trắng.
+- Số phiếu được chọn và tỷ lệ được chọn.
+- Số phiếu không được chọn và tỷ lệ không được chọn.
+- Xếp hạng ứng cử viên.
+
+BUILD CODEMAGIC
+1. Giải nén gói.
+2. Upload đè toàn bộ nội dung lên GitHub.
+3. Commit changes.
+4. Codemagic -> Check for configuration files.
+5. Start new build.
+6. Tải app-release.apk trong Artifacts.

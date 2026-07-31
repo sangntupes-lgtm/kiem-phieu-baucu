@@ -281,7 +281,7 @@ class _HomePageState extends State<HomePage> {
   @override Widget build(BuildContext context) {
     final title = (_election?['name']?.toString().trim().isNotEmpty ?? false) ? _election!['name'].toString() : 'Cuộc bầu cử chưa đặt tên';
     return Scaffold(
-      appBar: AppBar(title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('KIỂM ĐẾM PHIẾU BẦU MOBILE PRO V3.5', style: TextStyle(fontWeight: FontWeight.bold)), Text(title, style: Theme.of(context).textTheme.bodySmall)]), actions: [PopupMenuButton<String>(tooltip: 'Quản lý cuộc bầu cử', onSelected: (v) { if (v == 'new') _newElection(); if (v == 'open') _importFile(); if (v == 'save') _exportFile(); if (v == 'saved') _chooseElection(); if (v == 'about') _about(); }, itemBuilder: (_) => const [
+      appBar: AppBar(title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('KIỂM ĐẾM PHIẾU BẦU MOBILE PRO V3.6', style: TextStyle(fontWeight: FontWeight.bold)), Text(title, style: Theme.of(context).textTheme.bodySmall)]), actions: [PopupMenuButton<String>(tooltip: 'Quản lý cuộc bầu cử', onSelected: (v) { if (v == 'new') _newElection(); if (v == 'open') _importFile(); if (v == 'save') _exportFile(); if (v == 'saved') _chooseElection(); if (v == 'about') _about(); }, itemBuilder: (_) => const [
         PopupMenuItem(value: 'new', child: ListTile(leading: Icon(Icons.add_box), title: Text('Tạo cuộc bầu cử mới'))),
         PopupMenuItem(value: 'open', child: ListTile(leading: Icon(Icons.folder_open), title: Text('Mở tệp cuộc bầu cử'))),
         PopupMenuItem(value: 'save', child: ListTile(leading: Icon(Icons.save_alt), title: Text('Lưu cuộc bầu cử ra máy'))),
@@ -661,6 +661,68 @@ class _HomePageState extends State<HomePage> {
       final tempDir = await getTemporaryDirectory();
       final tempFile = File(p.join(tempDir.path, fileName));
       await tempFile.writeAsBytes(bytes, flush: true);
+
+      if (!mounted) return;
+
+      final action = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Xuất PDF'),
+          content: const Text(
+            'Bạn muốn lưu tệp PDF vào điện thoại hay chia sẻ ngay?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Hủy'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.pop(dialogContext, 'share'),
+              icon: const Icon(Icons.share_outlined),
+              label: const Text('Chia sẻ'),
+            ),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(dialogContext, 'save'),
+              icon: const Icon(Icons.save_alt),
+              label: const Text('Lưu vào máy'),
+            ),
+          ],
+        ),
+      );
+
+      if (action == null) {
+        return;
+      }
+
+      if (action == 'share') {
+        final box = context.findRenderObject() as RenderBox?;
+        final shareOrigin = box == null
+            ? null
+            : box.localToGlobal(Offset.zero) & box.size;
+
+        await SharePlus.instance.share(
+          ShareParams(
+            title: 'Báo cáo kiểm đếm phiếu bầu',
+            subject: electionName,
+            text: 'Báo cáo PDF: $electionName',
+            files: [
+              XFile(
+                tempFile.path,
+                mimeType: 'application/pdf',
+              ),
+            ],
+            sharePositionOrigin: shareOrigin,
+          ),
+        );
+
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Đã mở bảng chia sẻ PDF.'),
+          ),
+        );
+        return;
+      }
 
       final savedPath = await FlutterFileDialog.saveFile(
         params: SaveFileDialogParams(
