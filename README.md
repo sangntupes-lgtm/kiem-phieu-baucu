@@ -33,3 +33,13 @@ Dự án dùng `instance_type: linux` để tương thích với tài khoản Co
 ## Codemagic Free
 
 Workflow sử dụng `instance_type: mac_mini_m2` để phù hợp với tài khoản cá nhân miễn phí hiện tại của Codemagic. Máy này vẫn build APK Android bình thường.
+
+## Cập nhật V3.2
+
+- Nút **LƯU THÔNG TIN** chỉ lưu dữ liệu và giữ nguyên màn hình Thiết lập.
+- Thêm nút riêng **Sang nhập phiếu**.
+- Hiển thị ngày giờ tạo và ngày giờ cập nhật cuộc bầu cử.
+- PDF dùng phông Unicode của Android, giữ đầy đủ dấu tiếng Việt.
+- PDF hiển thị tên cuộc bầu cử, đơn vị, ngày giờ tạo, cập nhật và thời điểm xuất.
+- Khi xuất PDF, điện thoại mở hộp thoại chọn vị trí lưu tệp.
+- Codemagic vẫn giữ cấu hình `mac_mini_m2`.

@@ -1,0 +1,18 @@
+HƯỚNG DẪN CẬP NHẬT V3.2
+========================
+
+1. Giải nén gói ZIP.
+2. Upload đè toàn bộ nội dung lên repository GitHub.
+3. Bấm Commit changes.
+4. Vào Codemagic và bấm Check for configuration files.
+5. Chọn workflow KIEM DEM PHIEU BAU - APK RELEASE.
+6. Bấm Start new build.
+7. Tải app-release.apk trong Artifacts.
+
+CÁC LỖI ĐÃ SỬA
+- Bấm LƯU THÔNG TIN không còn tự chuyển khỏi phần Thiết lập.
+- Dữ liệu thiết lập được lưu và nạp lại đầy đủ.
+- Có nút Sang nhập phiếu riêng.
+- PDF có dấu tiếng Việt.
+- PDF có thông tin cuộc bầu cử, ngày và giờ.
+- Xuất PDF mở cửa sổ để chọn nơi lưu trên điện thoại.

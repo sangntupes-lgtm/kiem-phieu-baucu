@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
@@ -51,15 +53,40 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _saveSetup({bool goEntry = false}) async {
     if (_electionId == null) return;
+
+    FocusScope.of(context).unfocus();
+    final name = _name.text.trim();
+    final organization = _org.text.trim();
+    final totalBallots = int.tryParse(_total.text.trim()) ?? 0;
+    final selectCount = int.tryParse(_select.text.trim()) ?? 0;
+    final excludeCount = int.tryParse(_exclude.text.trim()) ?? 0;
+
+    if (totalBallots < 0 || selectCount < 0 || excludeCount < 0) {
+      _error('Các số liệu thiết lập không được nhỏ hơn 0.');
+      return;
+    }
+    if (_candidates.isNotEmpty && selectCount + excludeCount != _candidates.length) {
+      _error('Số được chọn + số bị bỏ phải bằng số người trong danh sách.');
+      return;
+    }
+
     await AppDatabase.instance.updateElection(_electionId!, {
-      'name': _name.text.trim(), 'organization': _org.text.trim(),
-      'total_ballots': int.tryParse(_total.text) ?? 0,
-      'select_count': int.tryParse(_select.text) ?? 0,
-      'exclude_count': int.tryParse(_exclude.text) ?? 0,
+      'name': name,
+      'organization': organization,
+      'total_ballots': totalBallots,
+      'select_count': selectCount,
+      'exclude_count': excludeCount,
     });
     await _load(_electionId!);
-    if (goEntry) setState(() => _tab = 2);
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã lưu thông tin cuộc bầu cử')));
+
+    if (goEntry && mounted) {
+      setState(() => _tab = 2);
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Đã lưu đầy đủ thông tin cuộc bầu cử')),
+      );
+    }
   }
 
   Future<void> _newElection() async {
@@ -161,9 +188,29 @@ class _HomePageState extends State<HomePage> {
     Text('2. THIẾT LẬP', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)), const SizedBox(height: 10),
     TextField(controller: _name, decoration: const InputDecoration(labelText: 'Tên cuộc bầu cử (có thể để trống)')), const SizedBox(height: 10),
     TextField(controller: _org, decoration: const InputDecoration(labelText: 'Cấp / đơn vị tổ chức')), const SizedBox(height: 10),
+    Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('THÔNG TIN NGÀY GIỜ', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Text('Ngày giờ tạo: ${_fmt(_election?['created_at'])}'),
+            Text('Cập nhật gần nhất: ${_fmt(_election?['updated_at'])}'),
+          ],
+        ),
+      ),
+    ),
+    const SizedBox(height: 10),
     Row(children: [Expanded(child: TextField(controller: _total, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Tổng số phiếu'))), const SizedBox(width: 8), Expanded(child: TextField(controller: _select, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Số được chọn'))), const SizedBox(width: 8), Expanded(child: TextField(controller: _exclude, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Số bị bỏ')))]),
-    const SizedBox(height: 12), Row(children: [Expanded(child: Text('DANH SÁCH NGƯỜI ĐƯỢC BẦU', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold))), FilledButton.icon(onPressed: () => _saveSetup(goEntry: true), icon: const Icon(Icons.save), label: const Text('LƯU THÔNG TIN'))]),
-    const SizedBox(height: 6), FilledButton.tonalIcon(onPressed: _candidateDialog, icon: const Icon(Icons.person_add), label: const Text('Thêm người ứng cử')),
+    const SizedBox(height: 12), Row(children: [Expanded(child: Text('DANH SÁCH NGƯỜI ĐƯỢC BẦU', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold))), FilledButton.icon(onPressed: _saveSetup, icon: const Icon(Icons.save), label: const Text('LƯU THÔNG TIN'))]),
+    const SizedBox(height: 6),
+    Row(children: [
+      Expanded(child: FilledButton.tonalIcon(onPressed: _candidateDialog, icon: const Icon(Icons.person_add), label: const Text('Thêm người ứng cử'))),
+      const SizedBox(width: 8),
+      Expanded(child: OutlinedButton.icon(onPressed: () => _saveSetup(goEntry: true), icon: const Icon(Icons.arrow_forward), label: const Text('Sang nhập phiếu'))),
+    ]),
     ..._candidates.map((c) => Card(child: ListTile(leading: CircleAvatar(child: Text('${c['seq']}')), title: Text('${c['name']}'), subtitle: Text('${c['note'] ?? ''}'), onTap: () => _candidateDialog(c), trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () async { await AppDatabase.instance.deleteCandidate(c['id'] as int); await _load(_electionId!); })))).toList(),
   ]);
 
@@ -215,7 +262,7 @@ class _HomePageState extends State<HomePage> {
     return ListView(padding: const EdgeInsets.all(12), children: [
       Row(children: [Expanded(child: _metric('Đã nhập', '${_ballots.length}/${_election?['total_ballots'] ?? 0}', Icons.ballot)), Expanded(child: _metric('Hợp lệ', '$valid'.split('[').first == '[]' ? '0' : '${valid.length}', Icons.check_circle)), Expanded(child: _metric('Không hợp lệ', '$invalid', Icons.cancel))]),
       Row(children: [Expanded(child: _metric('Phiếu trắng', '$blank', Icons.description_outlined)), Expanded(child: _metric('Ứng cử viên', '${_candidates.length}', Icons.groups)), Expanded(child: _metric('Đã sửa', '${_ballots.where((b) => b['edited'] == 1).length}', Icons.edit_note))]),
-      const SizedBox(height: 8), FilledButton.icon(onPressed: () => _exportPdf(ranking, valid.length, invalid, blank), icon: const Icon(Icons.picture_as_pdf), label: const Text('XUẤT / CHIA SẺ BÁO CÁO PDF')),
+      const SizedBox(height: 8), FilledButton.icon(onPressed: () => _exportPdf(ranking, valid.length, invalid, blank), icon: const Icon(Icons.picture_as_pdf), label: const Text('XUẤT PDF VÀ LƯU VÀO ĐIỆN THOẠI')),
       const SizedBox(height: 10), Text('XẾP HẠNG KẾT QUẢ', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
       ...ranking.asMap().entries.map((entry) { final r = entry.value; final pct = valid.isEmpty ? 0.0 : r.votes * 100 / valid.length; return Card(child: ListTile(leading: CircleAvatar(child: Text('${entry.key + 1}')), title: Text('${r.c['name']}', style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: LinearProgressIndicator(value: pct / 100), trailing: Text('${r.votes}\n${pct.toStringAsFixed(1)}%', textAlign: TextAlign.right))); }).toList(),
     ]);
@@ -223,14 +270,212 @@ class _HomePageState extends State<HomePage> {
 
   Widget _metric(String title, String value, IconData icon) => Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6), child: Column(children: [Icon(icon), const SizedBox(height: 4), Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)), Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))])));
 
-  Future<void> _exportPdf(List<({Map<String, Object?> c, int votes})> ranking, int valid, int invalid, int blank) async {
-    final doc = pw.Document();
-    String ascii(String s) { const a='àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ'; const b='aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyydAAAAAAAAAAAAAAAAAEEEEEEEEEEEIIIIIOOOOOOOOOOOOOOOOOUUUUUUUUUUUYYYYYD'; var out=s; for(var i=0;i<a.length;i++) { out=out.replaceAll(a[i], b[i]); } return out; }
-    doc.addPage(pw.MultiPage(pageFormat: PdfPageFormat.a4, build: (_) => [pw.Text(ascii(_name.text.isEmpty ? 'BAO CAO KIEM DEM PHIEU BAU' : _name.text), style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)), pw.Text(ascii('Don vi: ${_org.text}')), pw.SizedBox(height: 12), pw.TableHelper.fromTextArray(headers: ['Noi dung','So luong'], data: [['Tong phieu', _total.text], ['Da nhap', '${_ballots.length}'], ['Hop le', '$valid'], ['Khong hop le', '$invalid'], ['Phieu trang', '$blank']]), pw.SizedBox(height: 12), pw.Text('XEP HANG', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)), pw.TableHelper.fromTextArray(headers: ['Hang','Ho va ten','So phieu','Ty le'], data: ranking.asMap().entries.map((e) { final pct=valid==0?0:e.value.votes*100/valid; return ['${e.key+1}', ascii('${e.value.c['name']}'), '${e.value.votes}', '${pct.toStringAsFixed(1)}%']; }).toList())]));
-    final bytes = await doc.save(); await Printing.sharePdf(bytes: bytes, filename: 'bao_cao_kiem_dem.pdf');
+  Future<pw.Font> _loadPdfFont({required bool bold}) async {
+    final candidates = bold
+        ? <String>[
+            '/system/fonts/NotoSans-Bold.ttf',
+            '/system/fonts/Roboto-Bold.ttf',
+            '/system/fonts/NotoSansCJK-Regular.ttc',
+          ]
+        : <String>[
+            '/system/fonts/NotoSans-Regular.ttf',
+            '/system/fonts/Roboto-Regular.ttf',
+            '/system/fonts/NotoSansCJK-Regular.ttc',
+          ];
+
+    for (final path in candidates) {
+      final file = File(path);
+      if (await file.exists()) {
+        final bytes = await file.readAsBytes();
+        return pw.Font.ttf(ByteData.sublistView(bytes));
+      }
+    }
+
+    throw StateError('Không tìm thấy phông chữ Unicode trên thiết bị.');
   }
 
-  void _about() => showAboutDialog(context: context, applicationName: AppConstants.fullName, applicationVersion: '1.0.0', children: const [Text('Phát triển bởi: NGUYEN SANG'), Text('ZALO: 0976688173')]);
+  String _safeFileName(String value) {
+    final cleaned = value
+        .trim()
+        .replaceAll(RegExp(r'[\\/:*?"<>|]+'), '_')
+        .replaceAll(RegExp(r'\s+'), '_');
+    return cleaned.isEmpty ? 'bao_cao_kiem_dem_phieu_bau' : cleaned;
+  }
+
+  Future<void> _exportPdf(
+    List<({Map<String, Object?> c, int votes})> ranking,
+    int valid,
+    int invalid,
+    int blank,
+  ) async {
+    if (_electionId == null) return;
+    await _saveSetup();
+
+    try {
+      final regularFont = await _loadPdfFont(bold: false);
+      pw.Font boldFont;
+      try {
+        boldFont = await _loadPdfFont(bold: true);
+      } catch (_) {
+        boldFont = regularFont;
+      }
+
+      final now = DateTime.now();
+      final electionName = _name.text.trim().isEmpty
+          ? 'CUỘC BẦU CỬ CHƯA ĐẶT TÊN'
+          : _name.text.trim();
+      final organization = _org.text.trim().isEmpty
+          ? 'Chưa nhập'
+          : _org.text.trim();
+      final createdAt = _fmt(_election?['created_at']);
+      final updatedAt = _fmt(_election?['updated_at']);
+      final exportedAt = DateFormat('dd/MM/yyyy HH:mm:ss').format(now);
+
+      final doc = pw.Document(
+        title: 'Báo cáo kiểm đếm phiếu bầu - $electionName',
+        author: AppConstants.developer,
+        creator: AppConstants.fullName,
+      );
+
+      final headerStyle = pw.TextStyle(font: boldFont, fontSize: 11);
+      final cellStyle = pw.TextStyle(font: regularFont, fontSize: 10);
+
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(28),
+          theme: pw.ThemeData.withFont(base: regularFont, bold: boldFont),
+          footer: (context) => pw.Container(
+            alignment: pw.Alignment.centerRight,
+            margin: const pw.EdgeInsets.only(top: 8),
+            child: pw.Text(
+              'Trang ${context.pageNumber}/${context.pagesCount} • Xuất lúc $exportedAt',
+              style: pw.TextStyle(font: regularFont, fontSize: 8),
+            ),
+          ),
+          build: (_) => [
+            pw.Center(
+              child: pw.Text(
+                'BÁO CÁO KIỂM ĐẾM PHIẾU BẦU',
+                style: pw.TextStyle(font: boldFont, fontSize: 20),
+                textAlign: pw.TextAlign.center,
+              ),
+            ),
+            pw.SizedBox(height: 8),
+            pw.Center(
+              child: pw.Text(
+                electionName,
+                style: pw.TextStyle(font: boldFont, fontSize: 15),
+                textAlign: pw.TextAlign.center,
+              ),
+            ),
+            pw.SizedBox(height: 14),
+            pw.Container(
+              padding: const pw.EdgeInsets.all(10),
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(width: 0.7),
+                borderRadius: pw.BorderRadius.circular(4),
+              ),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text('Đơn vị tổ chức: $organization'),
+                  pw.Text('Ngày giờ tạo cuộc bầu cử: $createdAt'),
+                  pw.Text('Cập nhật gần nhất: $updatedAt'),
+                  pw.Text('Ngày giờ xuất báo cáo: $exportedAt'),
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 14),
+            pw.Text('THỐNG KÊ PHIẾU', style: pw.TextStyle(font: boldFont, fontSize: 13)),
+            pw.SizedBox(height: 6),
+            pw.TableHelper.fromTextArray(
+              headers: const ['Nội dung', 'Số lượng'],
+              data: [
+                ['Tổng số phiếu theo thiết lập', _total.text],
+                ['Số phiếu đã nhập', '${_ballots.length}'],
+                ['Phiếu hợp lệ', '$valid'],
+                ['Phiếu không hợp lệ', '$invalid'],
+                ['Phiếu trắng', '$blank'],
+                ['Số người được bầu', '${_candidates.length}'],
+              ],
+              headerStyle: headerStyle,
+              cellStyle: cellStyle,
+              headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
+              cellAlignment: pw.Alignment.centerLeft,
+              columnWidths: {
+                0: const pw.FlexColumnWidth(3),
+                1: const pw.FlexColumnWidth(1),
+              },
+            ),
+            pw.SizedBox(height: 16),
+            pw.Text('XẾP HẠNG KẾT QUẢ', style: pw.TextStyle(font: boldFont, fontSize: 13)),
+            pw.SizedBox(height: 6),
+            pw.TableHelper.fromTextArray(
+              headers: const ['Hạng', 'Họ và tên', 'Số phiếu', 'Tỷ lệ'],
+              data: ranking.asMap().entries.map((entry) {
+                final item = entry.value;
+                final pct = valid == 0 ? 0.0 : item.votes * 100 / valid;
+                return [
+                  '${entry.key + 1}',
+                  '${item.c['name']}',
+                  '${item.votes}',
+                  '${pct.toStringAsFixed(1)}%',
+                ];
+              }).toList(),
+              headerStyle: headerStyle,
+              cellStyle: cellStyle,
+              headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
+              cellAlignment: pw.Alignment.centerLeft,
+              columnWidths: {
+                0: const pw.FlexColumnWidth(0.7),
+                1: const pw.FlexColumnWidth(3),
+                2: const pw.FlexColumnWidth(1),
+                3: const pw.FlexColumnWidth(1),
+              },
+            ),
+            pw.SizedBox(height: 24),
+            pw.Align(
+              alignment: pw.Alignment.centerRight,
+              child: pw.Column(
+                children: [
+                  pw.Text('NGƯỜI LẬP BÁO CÁO', style: pw.TextStyle(font: boldFont)),
+                  pw.SizedBox(height: 42),
+                  pw.Text('(Ký và ghi rõ họ tên)'),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+      final bytes = await doc.save();
+      final fileName = '${_safeFileName(electionName)}_${DateFormat('yyyyMMdd_HHmmss').format(now)}';
+      final savedPath = await FileSaver.instance.saveAs(
+        name: fileName,
+        bytes: Uint8List.fromList(bytes),
+        fileExtension: 'pdf',
+        mimeType: MimeType.pdf,
+      );
+
+      if (!mounted) return;
+      if (savedPath != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Đã lưu PDF vào điện thoại: $savedPath')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Bạn đã hủy lưu tệp PDF.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        _error('Không thể xuất PDF: $error');
+      }
+    }
+  }
+
+  void _about() => showAboutDialog(context: context, applicationName: AppConstants.fullName, applicationVersion: AppConstants.version, children: const [Text('Phát triển bởi: NGUYEN SANG'), Text('ZALO: 0976688173')]);
 }
 
 class BallotEntry extends StatefulWidget {
