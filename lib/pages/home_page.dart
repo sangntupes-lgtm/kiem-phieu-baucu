@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
@@ -134,7 +133,7 @@ class _HomePageState extends State<HomePage> {
   @override Widget build(BuildContext context) {
     final title = (_election?['name']?.toString().trim().isNotEmpty ?? false) ? _election!['name'].toString() : 'Cuộc bầu cử chưa đặt tên';
     return Scaffold(
-      appBar: AppBar(title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('KIỂM ĐẾM PHIẾU BẦU MOBILE PRO V2', style: TextStyle(fontWeight: FontWeight.bold)), Text(title, style: Theme.of(context).textTheme.bodySmall)]), actions: [PopupMenuButton<String>(tooltip: 'Quản lý cuộc bầu cử', onSelected: (v) { if (v == 'new') _newElection(); if (v == 'open') _importFile(); if (v == 'save') _exportFile(); if (v == 'saved') _chooseElection(); if (v == 'about') _about(); }, itemBuilder: (_) => const [
+      appBar: AppBar(title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('KIỂM ĐẾM PHIẾU BẦU MOBILE PRO V3.3', style: TextStyle(fontWeight: FontWeight.bold)), Text(title, style: Theme.of(context).textTheme.bodySmall)]), actions: [PopupMenuButton<String>(tooltip: 'Quản lý cuộc bầu cử', onSelected: (v) { if (v == 'new') _newElection(); if (v == 'open') _importFile(); if (v == 'save') _exportFile(); if (v == 'saved') _chooseElection(); if (v == 'about') _about(); }, itemBuilder: (_) => const [
         PopupMenuItem(value: 'new', child: ListTile(leading: Icon(Icons.add_box), title: Text('Tạo cuộc bầu cử mới'))),
         PopupMenuItem(value: 'open', child: ListTile(leading: Icon(Icons.folder_open), title: Text('Mở tệp cuộc bầu cử'))),
         PopupMenuItem(value: 'save', child: ListTile(leading: Icon(Icons.save_alt), title: Text('Lưu cuộc bầu cử ra máy'))),
@@ -262,7 +261,7 @@ class _HomePageState extends State<HomePage> {
     return ListView(padding: const EdgeInsets.all(12), children: [
       Row(children: [Expanded(child: _metric('Đã nhập', '${_ballots.length}/${_election?['total_ballots'] ?? 0}', Icons.ballot)), Expanded(child: _metric('Hợp lệ', '$valid'.split('[').first == '[]' ? '0' : '${valid.length}', Icons.check_circle)), Expanded(child: _metric('Không hợp lệ', '$invalid', Icons.cancel))]),
       Row(children: [Expanded(child: _metric('Phiếu trắng', '$blank', Icons.description_outlined)), Expanded(child: _metric('Ứng cử viên', '${_candidates.length}', Icons.groups)), Expanded(child: _metric('Đã sửa', '${_ballots.where((b) => b['edited'] == 1).length}', Icons.edit_note))]),
-      const SizedBox(height: 8), FilledButton.icon(onPressed: () => _exportPdf(ranking, valid.length, invalid, blank), icon: const Icon(Icons.picture_as_pdf), label: const Text('XUẤT PDF VÀ LƯU VÀO ĐIỆN THOẠI')),
+      const SizedBox(height: 8), FilledButton.icon(onPressed: () => _exportPdf(ranking, valid.length, invalid, blank), icon: const Icon(Icons.picture_as_pdf), label: const Text('XUẤT / LƯU PDF VÀO ĐIỆN THOẠI')),
       const SizedBox(height: 10), Text('XẾP HẠNG KẾT QUẢ', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
       ...ranking.asMap().entries.map((entry) { final r = entry.value; final pct = valid.isEmpty ? 0.0 : r.votes * 100 / valid.length; return Card(child: ListTile(leading: CircleAvatar(child: Text('${entry.key + 1}')), title: Text('${r.c['name']}', style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: LinearProgressIndicator(value: pct / 100), trailing: Text('${r.votes}\n${pct.toStringAsFixed(1)}%', textAlign: TextAlign.right))); }).toList(),
     ]);
@@ -450,24 +449,39 @@ class _HomePageState extends State<HomePage> {
       );
 
       final bytes = await doc.save();
-      final fileName = '${_safeFileName(electionName)}_${DateFormat('yyyyMMdd_HHmmss').format(now)}';
-      final savedPath = await FileSaver.instance.saveAs(
-        name: fileName,
-        bytes: Uint8List.fromList(bytes),
-        fileExtension: 'pdf',
-        mimeType: MimeType.pdf,
+      final fileName =
+          '${_safeFileName(electionName)}_${DateFormat('yyyyMMdd_HHmmss').format(now)}.pdf';
+
+      final tempDir = await getTemporaryDirectory();
+      final pdfFile = File(p.join(tempDir.path, fileName));
+      await pdfFile.writeAsBytes(bytes, flush: true);
+
+      if (!mounted) return;
+
+      final renderObject = context.findRenderObject();
+      final shareOrigin = renderObject is RenderBox
+          ? renderObject.localToGlobal(Offset.zero) & renderObject.size
+          : null;
+
+      await SharePlus.instance.share(
+        ShareParams(
+          title: 'Lưu báo cáo kiểm đếm phiếu bầu',
+          subject: electionName,
+          text:
+              'Chọn Tệp / My Files / Files để lưu PDF vào điện thoại.',
+          files: [XFile(pdfFile.path, mimeType: 'application/pdf')],
+          sharePositionOrigin: shareOrigin,
+        ),
       );
 
       if (!mounted) return;
-      if (savedPath != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Đã lưu PDF vào điện thoại: $savedPath')),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Bạn đã hủy lưu tệp PDF.')),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'PDF đã được tạo. Chọn Tệp / My Files trong bảng chia sẻ để lưu.',
+          ),
+        ),
+      );
     } catch (error) {
       if (mounted) {
         _error('Không thể xuất PDF: $error');

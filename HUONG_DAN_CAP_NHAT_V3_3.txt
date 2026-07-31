@@ -1,0 +1,29 @@
+CẬP NHẬT V3.3 – SỬA LỖI XUẤT PDF
+=================================
+
+Đã sửa lỗi:
+Null check operator used on a null value
+
+Bản V3.3 bỏ thư viện file_saver gây lỗi trên một số điện thoại.
+
+Cách lưu PDF:
+1. Bấm XUẤT / LƯU PDF VÀO ĐIỆN THOẠI.
+2. Android mở bảng chia sẻ.
+3. Chọn Tệp, My Files, Files hoặc Trình quản lý tệp.
+4. Chọn thư mục Download hoặc Documents rồi lưu.
+
+PDF có:
+- Dấu tiếng Việt
+- Tên cuộc bầu cử
+- Đơn vị tổ chức
+- Ngày giờ tạo
+- Ngày giờ cập nhật
+- Ngày giờ xuất báo cáo
+- Thống kê và xếp hạng
+
+Build Codemagic:
+1. Upload đè toàn bộ mã nguồn lên GitHub.
+2. Commit changes.
+3. Codemagic -> Check for configuration files.
+4. Start new build.
+5. Tải app-release.apk trong Artifacts.
