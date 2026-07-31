@@ -1,0 +1,28 @@
+KIỂM ĐẾM PHIẾU BẦU MOBILE PRO V3.5
+===================================
+
+ĐÃ SỬA
+- Nút xuất PDF mở cửa sổ chọn vị trí lưu thật trên điện thoại.
+- Không còn chỉ mở bảng chia sẻ.
+- Có thể chọn thư mục Download, Documents hoặc thư mục khác.
+- Sau khi lưu, phần mềm thông báo đường dẫn tệp.
+
+PDF KẾT QUẢ MỖI ỨNG CỬ VIÊN CÓ
+- Số phiếu được chọn.
+- Tỷ lệ phần trăm được chọn.
+- Số phiếu không được chọn.
+- Tỷ lệ phần trăm không được chọn.
+- Xếp hạng theo số phiếu được chọn.
+
+CÔNG THỨC
+- Không được chọn = Phiếu hợp lệ - Phiếu được chọn.
+- Tỷ lệ được chọn = Được chọn / Phiếu hợp lệ × 100%.
+- Tỷ lệ không được chọn = Không được chọn / Phiếu hợp lệ × 100%.
+
+BUILD CODEMAGIC
+1. Giải nén gói.
+2. Upload đè toàn bộ nội dung lên GitHub.
+3. Commit changes.
+4. Codemagic -> Check for configuration files.
+5. Start new build.
+6. Tải app-release.apk trong Artifacts.

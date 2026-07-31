@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -280,7 +281,7 @@ class _HomePageState extends State<HomePage> {
   @override Widget build(BuildContext context) {
     final title = (_election?['name']?.toString().trim().isNotEmpty ?? false) ? _election!['name'].toString() : 'Cuộc bầu cử chưa đặt tên';
     return Scaffold(
-      appBar: AppBar(title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('KIỂM ĐẾM PHIẾU BẦU MOBILE PRO V3.4', style: TextStyle(fontWeight: FontWeight.bold)), Text(title, style: Theme.of(context).textTheme.bodySmall)]), actions: [PopupMenuButton<String>(tooltip: 'Quản lý cuộc bầu cử', onSelected: (v) { if (v == 'new') _newElection(); if (v == 'open') _importFile(); if (v == 'save') _exportFile(); if (v == 'saved') _chooseElection(); if (v == 'about') _about(); }, itemBuilder: (_) => const [
+      appBar: AppBar(title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('KIỂM ĐẾM PHIẾU BẦU MOBILE PRO V3.5', style: TextStyle(fontWeight: FontWeight.bold)), Text(title, style: Theme.of(context).textTheme.bodySmall)]), actions: [PopupMenuButton<String>(tooltip: 'Quản lý cuộc bầu cử', onSelected: (v) { if (v == 'new') _newElection(); if (v == 'open') _importFile(); if (v == 'save') _exportFile(); if (v == 'saved') _chooseElection(); if (v == 'about') _about(); }, itemBuilder: (_) => const [
         PopupMenuItem(value: 'new', child: ListTile(leading: Icon(Icons.add_box), title: Text('Tạo cuộc bầu cử mới'))),
         PopupMenuItem(value: 'open', child: ListTile(leading: Icon(Icons.folder_open), title: Text('Mở tệp cuộc bầu cử'))),
         PopupMenuItem(value: 'save', child: ListTile(leading: Icon(Icons.save_alt), title: Text('Lưu cuộc bầu cử ra máy'))),
@@ -521,12 +522,21 @@ class _HomePageState extends State<HomePage> {
           build: (pageContext) {
             final rows = ranking.asMap().entries.map((entry) {
               final item = entry.value;
-              final pct = valid == 0 ? 0.0 : item.votes * 100 / valid;
+              final selectedVotes = item.votes;
+              final notSelectedVotes =
+                  valid > selectedVotes ? valid - selectedVotes : 0;
+              final selectedPct =
+                  valid == 0 ? 0.0 : selectedVotes * 100 / valid;
+              final notSelectedPct =
+                  valid == 0 ? 0.0 : notSelectedVotes * 100 / valid;
+
               return <String>[
                 '${entry.key + 1}',
                 item.c['name']?.toString() ?? '',
-                '${item.votes}',
-                '${pct.toStringAsFixed(1)}%',
+                '$selectedVotes',
+                '${selectedPct.toStringAsFixed(1)}%',
+                '$notSelectedVotes',
+                '${notSelectedPct.toStringAsFixed(1)}%',
               ];
             }).toList();
 
@@ -601,17 +611,30 @@ class _HomePageState extends State<HomePage> {
               pw.Text('XẾP HẠNG KẾT QUẢ', style: bold(13)),
               pw.SizedBox(height: 6),
               pw.TableHelper.fromTextArray(
-                headers: const ['Hạng', 'Họ và tên', 'Số phiếu', 'Tỷ lệ'],
+                headers: const [
+                  'Hạng',
+                  'Họ và tên',
+                  'Được chọn',
+                  'Tỷ lệ chọn',
+                  'Không chọn',
+                  'Tỷ lệ không chọn',
+                ],
                 data: rows,
-                headerStyle: bold(10),
-                cellStyle: normal(10),
+                headerStyle: bold(8.5),
+                cellStyle: normal(8.5),
                 headerDecoration:
                     const pw.BoxDecoration(color: PdfColors.grey300),
+                cellAlignment: pw.Alignment.center,
+                cellAlignments: const {
+                  1: pw.Alignment.centerLeft,
+                },
                 columnWidths: const {
-                  0: pw.FlexColumnWidth(0.7),
-                  1: pw.FlexColumnWidth(3),
-                  2: pw.FlexColumnWidth(1),
-                  3: pw.FlexColumnWidth(1),
+                  0: pw.FlexColumnWidth(0.55),
+                  1: pw.FlexColumnWidth(2.6),
+                  2: pw.FlexColumnWidth(0.9),
+                  3: pw.FlexColumnWidth(1.0),
+                  4: pw.FlexColumnWidth(0.9),
+                  5: pw.FlexColumnWidth(1.15),
                 },
               ),
               pw.SizedBox(height: 26),
@@ -635,17 +658,32 @@ class _HomePageState extends State<HomePage> {
           '${_safeFileName(electionName)}_'
           '${DateFormat('yyyyMMdd_HHmmss').format(now)}.pdf';
 
-      await Printing.sharePdf(
-        bytes: bytes,
-        filename: fileName,
+      final tempDir = await getTemporaryDirectory();
+      final tempFile = File(p.join(tempDir.path, fileName));
+      await tempFile.writeAsBytes(bytes, flush: true);
+
+      final savedPath = await FlutterFileDialog.saveFile(
+        params: SaveFileDialogParams(
+          sourceFilePath: tempFile.path,
+          fileName: fileName,
+          localOnly: true,
+        ),
       );
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'PDF đã tạo xong. Chọn Tệp / My Files / Files để lưu vào điện thoại.',
+
+      if (savedPath == null || savedPath.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Bạn đã hủy lưu tệp PDF.'),
           ),
+        );
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Đã lưu PDF vào điện thoại:\n$savedPath'),
         ),
       );
     } catch (error, stackTrace) {

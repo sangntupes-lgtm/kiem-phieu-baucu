@@ -37,3 +37,8 @@ Workflow sử dụng `instance_type: mac_mini_m2` để phù hợp với tài kh
 
 ## V3.3
 Đã sửa lỗi xuất PDF null trên Android và chuyển sang bảng chia sẻ hệ thống để người dùng chọn nơi lưu.
+
+
+## V3.5
+
+PDF được lưu bằng hộp thoại hệ thống Android/iOS thay vì chỉ chia sẻ. Bảng kết quả có đủ số phiếu và tỷ lệ **được chọn / không được chọn** cho từng ứng cử viên.
