@@ -28,3 +28,8 @@ Dự án Flutter Android dùng để thiết lập cuộc bầu cử, nhập phi
 ## Cấu hình máy build
 
 Dự án dùng `instance_type: linux` để tương thích với tài khoản Codemagic miễn phí.
+
+
+## Codemagic Free
+
+Workflow sử dụng `instance_type: mac_mini_m2` để phù hợp với tài khoản cá nhân miễn phí hiện tại của Codemagic. Máy này vẫn build APK Android bình thường.

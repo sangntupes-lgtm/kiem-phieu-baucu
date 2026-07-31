@@ -45,3 +45,19 @@ File codemagic.yaml đã được chỉnh sang:
   instance_type: linux
 
 Không dùng linux_x2 vì loại máy này có thể yêu cầu gói thanh toán.
+
+
+CẤU HÌNH CODEMAGIC MIỄN PHÍ HIỆN TẠI
+====================================
+File codemagic.yaml đã được chỉnh thành:
+
+  instance_type: mac_mini_m2
+
+Tài khoản cá nhân miễn phí của Codemagic dùng máy macOS M2 với số phút miễn phí hàng tháng.
+Linux X2 cần bật Billing nên không dùng trong gói này.
+
+Sau khi upload lại:
+1. Commit file codemagic.yaml mới lên nhánh main.
+2. Vào Codemagic.
+3. Bấm Check for configuration files.
+4. Bấm Start new build.
