@@ -1,0 +1,36 @@
+SỬA LỖI CODEMAGIC ĐÒI SUPABASE
+===============================
+
+Dự án KIỂM ĐẾM PHIẾU BẦU không dùng Supabase.
+
+Thông báo:
+  THIEU SUPABASE_URL HOAC SUPABASE_PUBLISHABLE_KEY
+  Hay tao group supabase_config trong Codemagic
+
+cho thấy Codemagic đang đọc file cấu hình cũ của dự án QLHS.
+
+LÀM ĐÚNG TỪ ĐẦU
+1. Mở repository GitHub kiem_phieu_bau.
+2. Xóa toàn bộ file và thư mục cũ trong repository.
+3. Giải nén gói V3.6.1 này.
+4. Upload TOÀN BỘ nội dung bên trong thư mục đã giải nén.
+5. Kiểm tra file codemagic.yaml trên GitHub phải có workflow:
+     KIEM PHIEU BAU V3.6.1 - APK RELEASE
+6. Trong file đó tuyệt đối không được có:
+     SUPABASE_URL
+     SUPABASE_PUBLISHABLE_KEY
+     supabase_config
+7. Bấm Commit changes.
+8. Mở Codemagic.
+9. Xóa application cũ kiem_phieu nếu cần, rồi Add application lại từ repository kiem_phieu_bau.
+10. Chọn branch main.
+11. Bấm Check for configuration files.
+12. Chọn workflow:
+      KIEM PHIEU BAU V3.6.1 - APK RELEASE
+13. Bấm Start new build.
+
+Nếu màn hình build vẫn hiện bước:
+  Kiem tra cau hinh Supabase
+
+thì Codemagic vẫn đang build commit cũ hoặc application cũ.
+Hãy kiểm tra commit/branch đang chọn và kết nối lại repository.

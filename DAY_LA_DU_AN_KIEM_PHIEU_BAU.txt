@@ -1,0 +1,7 @@
+ĐÂY LÀ DỰ ÁN KIỂM ĐẾM PHIẾU BẦU MOBILE PRO.
+
+Dự án này KHÔNG dùng Supabase.
+Nếu Codemagic báo thiếu SUPABASE_URL hoặc SUPABASE_PUBLISHABLE_KEY,
+repository GitHub vẫn còn file codemagic.yaml hoặc mã nguồn cũ của dự án QLHS.
+
+Hãy xóa sạch nội dung repository cũ rồi upload lại toàn bộ gói này.

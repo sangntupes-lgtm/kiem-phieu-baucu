@@ -1,6 +1,6 @@
 workflows:
-  android-apk:
-    name: KIEM DEM PHIEU BAU - APK RELEASE
+  kiem-phieu-apk:
+    name: KIEM PHIEU BAU V3.6.1 - APK RELEASE
     max_build_duration: 60
     instance_type: mac_mini_m2
 
@@ -15,14 +15,21 @@ workflows:
         - $HOME/.gradle/wrapper
 
     scripts:
-      - name: Kiem tra du an
+      - name: Kiem tra dung du an Kiem phieu
         script: |
           set -e
+          echo "Dang build KIEM DEM PHIEU BAU MOBILE PRO"
           test -f pubspec.yaml
           test -f lib/main.dart
+          test -f lib/pages/home_page.dart
           test -f android/app/build.gradle.kts
+          if grep -R "SUPABASE_URL\|SUPABASE_PUBLISHABLE_KEY\|supabase_config" .             --exclude-dir=.git             --exclude-dir=build             --exclude=codemagic.yaml; then
+            echo "Canh bao: Tim thay noi dung Supabase trong repository."
+            echo "Hay xoa file cu cua du an QLHS truoc khi build."
+            exit 1
+          fi
 
-      - name: Tai thu vien
+      - name: Tai thu vien Flutter
         script: flutter pub get
 
       - name: Kiem tra ma nguon
@@ -33,7 +40,6 @@ workflows:
 
     artifacts:
       - build/app/outputs/flutter-apk/app-release.apk
-      - build/app/outputs/flutter-apk/*.apk
 
     publishing:
       email:
