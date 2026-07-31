@@ -1,23 +1,31 @@
-KIỂM ĐẾM PHIẾU BẦU MOBILE PRO V3.6 – BẢN HOÀN THIỆN
-=====================================================
+KIỂM ĐẾM PHIẾU BẦU MOBILE PRO V3.6
+===================================
 
-BƯỚC CUỐI ĐÃ CẬP NHẬT
-Khi bấm xuất PDF, phần mềm hỏi:
+GIỮ NGUYÊN CẤU TRÚC PHẦN MỀM
+- Không đổi cấu trúc thư mục.
+- Không thay đổi cơ sở dữ liệu.
+- Không thay đổi giao diện chính.
+- Không thay đổi chức năng nhập phiếu, quản lý, thiết lập và thống kê.
 
-- LƯU VÀO MÁY
-  Mở cửa sổ chọn thư mục trên điện thoại để lưu PDF.
+CẬP NHẬT BƯỚC CUỐI
+Khi bấm XUẤT PDF, phần mềm sẽ hỏi:
 
-- CHIA SẺ
-  Mở bảng chia sẻ Android để gửi qua Zalo, Messenger, Gmail,
-  Google Drive hoặc ứng dụng khác.
+1. LƯU VÀO MÁY
+   - Mở hộp thoại chọn thư mục.
+   - Có thể lưu vào Download, Documents hoặc thư mục khác.
 
-- HỦY
-  Đóng hộp thoại và không thực hiện thao tác.
+2. CHIA SẺ
+   - Mở bảng chia sẻ Android.
+   - Có thể gửi qua Zalo, Gmail, Messenger hoặc ứng dụng khác.
 
-PDF vẫn giữ đầy đủ:
-- Tên và đơn vị cuộc bầu cử.
+3. HỦY
+   - Đóng hộp lựa chọn và không thực hiện thao tác.
+
+PDF VẪN GIỮ ĐẦY ĐỦ
+- Tên cuộc bầu cử.
+- Đơn vị tổ chức.
 - Ngày giờ tạo, cập nhật và xuất báo cáo.
-- Tổng số phiếu, hợp lệ, không hợp lệ và phiếu trắng.
+- Tổng số phiếu, hợp lệ, không hợp lệ, phiếu trắng.
 - Số phiếu được chọn và tỷ lệ được chọn.
 - Số phiếu không được chọn và tỷ lệ không được chọn.
 - Xếp hạng ứng cử viên.

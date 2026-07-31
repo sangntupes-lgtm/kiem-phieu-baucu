@@ -42,13 +42,3 @@ Workflow sử dụng `instance_type: mac_mini_m2` để phù hợp với tài kh
 ## V3.5
 
 PDF được lưu bằng hộp thoại hệ thống Android/iOS thay vì chỉ chia sẻ. Bảng kết quả có đủ số phiếu và tỷ lệ **được chọn / không được chọn** cho từng ứng cử viên.
-
-
-## V3.6 – Xuất PDF hai lựa chọn
-
-Sau khi tạo PDF, ứng dụng hỏi người dùng muốn **Lưu vào máy** hay **Chia sẻ**. Hai chức năng hoạt động độc lập.
-
-
-## V3.6.1 – Không dùng Supabase
-
-Dự án kiểm đếm phiếu bầu không cần `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` hay nhóm `supabase_config`. File `codemagic.yaml` đã được thay mới hoàn toàn.

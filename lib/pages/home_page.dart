@@ -421,7 +421,7 @@ class _HomePageState extends State<HomePage> {
     return ListView(padding: const EdgeInsets.all(12), children: [
       Row(children: [Expanded(child: _metric('Đã nhập', '${_ballots.length}/${_election?['total_ballots'] ?? 0}', Icons.ballot)), Expanded(child: _metric('Hợp lệ', '$valid'.split('[').first == '[]' ? '0' : '${valid.length}', Icons.check_circle)), Expanded(child: _metric('Không hợp lệ', '$invalid', Icons.cancel))]),
       Row(children: [Expanded(child: _metric('Phiếu trắng', '$blank', Icons.description_outlined)), Expanded(child: _metric('Ứng cử viên', '${_candidates.length}', Icons.groups)), Expanded(child: _metric('Đã sửa', '${_ballots.where((b) => b['edited'] == 1).length}', Icons.edit_note))]),
-      const SizedBox(height: 8), FilledButton.icon(onPressed: () => _exportPdf(ranking, valid.length, invalid, blank), icon: const Icon(Icons.picture_as_pdf), label: const Text('XUẤT / LƯU PDF VÀO ĐIỆN THOẠI')),
+      const SizedBox(height: 8), FilledButton.icon(onPressed: () => _exportPdf(ranking, valid.length, invalid, blank), icon: const Icon(Icons.picture_as_pdf), label: const Text('XUẤT PDF')),
       const SizedBox(height: 10), Text('XẾP HẠNG KẾT QUẢ', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
       ...ranking.asMap().entries.map((entry) { final r = entry.value; final pct = valid.isEmpty ? 0.0 : r.votes * 100 / valid.length; return Card(child: ListTile(leading: CircleAvatar(child: Text('${entry.key + 1}')), title: Text('${r.c['name']}', style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: LinearProgressIndicator(value: pct / 100), trailing: Text('${r.votes}\n${pct.toStringAsFixed(1)}%', textAlign: TextAlign.right))); }).toList(),
     ]);
@@ -664,33 +664,79 @@ class _HomePageState extends State<HomePage> {
 
       if (!mounted) return;
 
-      final action = await showDialog<String>(
+      final action = await showModalBottomSheet<String>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Xuất PDF'),
-          content: const Text(
-            'Bạn muốn lưu tệp PDF vào điện thoại hay chia sẻ ngay?',
+        showDragHandle: true,
+        builder: (sheetContext) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Bạn muốn làm gì với file PDF?',
+                  style: Theme.of(sheetContext)
+                      .textTheme
+                      .titleLarge
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 14),
+                ListTile(
+                  leading: const Icon(Icons.save_alt),
+                  title: const Text('Lưu vào máy'),
+                  subtitle: const Text(
+                    'Chọn thư mục Download, Documents hoặc thư mục khác',
+                  ),
+                  onTap: () => Navigator.pop(sheetContext, 'save'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.share_outlined),
+                  title: const Text('Chia sẻ'),
+                  subtitle: const Text(
+                    'Gửi qua Zalo, Gmail, Messenger hoặc ứng dụng khác',
+                  ),
+                  onTap: () => Navigator.pop(sheetContext, 'share'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.close),
+                  title: const Text('Hủy'),
+                  onTap: () => Navigator.pop(sheetContext, 'cancel'),
+                ),
+              ],
+            ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Hủy'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.pop(dialogContext, 'share'),
-              icon: const Icon(Icons.share_outlined),
-              label: const Text('Chia sẻ'),
-            ),
-            FilledButton.icon(
-              onPressed: () => Navigator.pop(dialogContext, 'save'),
-              icon: const Icon(Icons.save_alt),
-              label: const Text('Lưu vào máy'),
-            ),
-          ],
         ),
       );
 
-      if (action == null) {
+      if (action == null || action == 'cancel') {
+        return;
+      }
+
+      if (action == 'save') {
+        final savedPath = await FlutterFileDialog.saveFile(
+          params: SaveFileDialogParams(
+            sourceFilePath: tempFile.path,
+            fileName: fileName,
+            localOnly: true,
+          ),
+        );
+
+        if (!mounted) return;
+
+        if (savedPath == null || savedPath.trim().isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Bạn đã hủy lưu tệp PDF.'),
+            ),
+          );
+          return;
+        }
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Đã lưu PDF vào điện thoại:\n$savedPath'),
+          ),
+        );
         return;
       }
 
@@ -704,7 +750,7 @@ class _HomePageState extends State<HomePage> {
           ShareParams(
             title: 'Báo cáo kiểm đếm phiếu bầu',
             subject: electionName,
-            text: 'Báo cáo PDF: $electionName',
+            text: 'Báo cáo kiểm đếm phiếu bầu: $electionName',
             files: [
               XFile(
                 tempFile.path,
@@ -721,33 +767,7 @@ class _HomePageState extends State<HomePage> {
             content: Text('Đã mở bảng chia sẻ PDF.'),
           ),
         );
-        return;
       }
-
-      final savedPath = await FlutterFileDialog.saveFile(
-        params: SaveFileDialogParams(
-          sourceFilePath: tempFile.path,
-          fileName: fileName,
-          localOnly: true,
-        ),
-      );
-
-      if (!mounted) return;
-
-      if (savedPath == null || savedPath.trim().isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Bạn đã hủy lưu tệp PDF.'),
-          ),
-        );
-        return;
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Đã lưu PDF vào điện thoại:\n$savedPath'),
-        ),
-      );
     } catch (error, stackTrace) {
       debugPrint('PDF export error: $error');
       debugPrintStack(stackTrace: stackTrace);
