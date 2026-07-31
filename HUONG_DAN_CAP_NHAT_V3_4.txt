@@ -1,0 +1,22 @@
+KIỂM ĐẾM PHIẾU BẦU MOBILE PRO V3.4
+===================================
+
+ĐÃ CẬP NHẬT
+- Giữ nguyên giao diện và cấu trúc dự án.
+- Tăng tốc ghi phiếu: không tải lại toàn bộ cuộc bầu cử sau mỗi phiếu.
+- Thông báo ghi phiếu hiển thị ngắn hơn.
+- Cho phép xóa từng cuộc bầu cử đã lưu.
+- Khi xóa sẽ hỏi xác nhận và xóa cả ứng cử viên, phiếu, lịch sử sửa.
+- Nếu xóa cuộc đang mở, phần mềm tự mở cuộc còn lại hoặc tạo cuộc mới.
+- Viết lại phần PDF để tránh lỗi null.
+- PDF dùng phông TTF Unicode trên Android, có dấu tiếng Việt.
+- PDF có tên, đơn vị, ngày giờ tạo, cập nhật và thời điểm xuất.
+- PDF dùng bảng chia sẻ Android; chọn Tệp/My Files/Files để lưu.
+
+CÁCH BUILD
+1. Giải nén gói.
+2. Upload đè toàn bộ nội dung lên GitHub.
+3. Commit changes.
+4. Codemagic -> Check for configuration files.
+5. Start new build.
+6. Tải app-release.apk trong Artifacts.

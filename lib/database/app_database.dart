@@ -65,6 +65,56 @@ class AppDatabase {
     await db.update('elections', data, where: 'id=?', whereArgs: [id]);
   }
 
+
+  Future<Map<String, Object?>?> electionById(int id) async {
+    final db = await database;
+    final rows = await db.query(
+      'elections',
+      where: 'id=?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first;
+  }
+
+  Future<void> deleteElection(int electionId) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      final ballotRows = await txn.query(
+        'ballots',
+        columns: ['id'],
+        where: 'election_id=?',
+        whereArgs: [electionId],
+      );
+      final ballotIds = ballotRows.map((row) => row['id'] as int).toList();
+
+      if (ballotIds.isNotEmpty) {
+        final placeholders = List.filled(ballotIds.length, '?').join(',');
+        await txn.delete(
+          'ballot_edits',
+          where: 'ballot_id IN ($placeholders)',
+          whereArgs: ballotIds,
+        );
+      }
+
+      await txn.delete(
+        'ballots',
+        where: 'election_id=?',
+        whereArgs: [electionId],
+      );
+      await txn.delete(
+        'candidates',
+        where: 'election_id=?',
+        whereArgs: [electionId],
+      );
+      await txn.delete(
+        'elections',
+        where: 'id=?',
+        whereArgs: [electionId],
+      );
+    });
+  }
+
   Future<List<Map<String, Object?>>> candidates(int electionId) async {
     final db = await database;
     return db.query('candidates', where: 'election_id=?', whereArgs: [electionId], orderBy: 'seq ASC');
@@ -96,6 +146,18 @@ class AppDatabase {
     final count = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM ballots WHERE election_id=?', [electionId])) ?? 0;
     final t = now();
     return db.insert('ballots', {'election_id': electionId, 'ballot_no': count + 1, 'excluded_json': jsonEncode(excluded), 'is_valid': valid ? 1 : 0, 'invalid_reason': reason, 'edited': 0, 'created_at': t, 'updated_at': t});
+  }
+
+
+  Future<Map<String, Object?>?> ballotById(int ballotId) async {
+    final db = await database;
+    final rows = await db.query(
+      'ballots',
+      where: 'id=?',
+      whereArgs: [ballotId],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first;
   }
 
   Future<void> editBallot(Map<String, Object?> oldBallot, List<int> excluded, bool valid, String reason) async {

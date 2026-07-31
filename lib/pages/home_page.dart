@@ -95,13 +95,160 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _chooseElection() async {
-    final list = await AppDatabase.instance.elections();
+    await _saveSetup();
     if (!mounted) return;
-    final id = await showModalBottomSheet<int>(context: context, showDragHandle: true, builder: (ctx) => SafeArea(child: ListView.builder(shrinkWrap: true, itemCount: list.length, itemBuilder: (_, i) {
-      final e = list[i]; final name = (e['name']?.toString().trim().isNotEmpty ?? false) ? e['name'].toString() : 'Cuộc bầu cử chưa đặt tên';
-      return ListTile(leading: const Icon(Icons.how_to_vote), title: Text(name), subtitle: Text('${e['organization'] ?? ''}\nCập nhật: ${_fmt(e['updated_at'])}'), isThreeLine: true, onTap: () => Navigator.pop(ctx, e['id'] as int));
-    })));
-    if (id != null) { await _saveSetup(); await _load(id); }
+
+    int? selectedId;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          return FutureBuilder<List<Map<String, Object?>>>(
+            future: AppDatabase.instance.elections(),
+            builder: (context, snapshot) {
+              final list = snapshot.data ?? const <Map<String, Object?>>[];
+              return SafeArea(
+                child: SizedBox(
+                  height: MediaQuery.sizeOf(context).height * 0.72,
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Cuộc bầu cử đã lưu',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            Text('${list.length} cuộc'),
+                          ],
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      Expanded(
+                        child: snapshot.connectionState ==
+                                ConnectionState.waiting
+                            ? const Center(child: CircularProgressIndicator())
+                            : ListView.builder(
+                                itemCount: list.length,
+                                itemBuilder: (_, i) {
+                                  final e = list[i];
+                                  final id = e['id'] as int;
+                                  final name =
+                                      (e['name']?.toString().trim().isNotEmpty ??
+                                              false)
+                                          ? e['name'].toString()
+                                          : 'Cuộc bầu cử chưa đặt tên';
+                                  return ListTile(
+                                    leading: Icon(
+                                      id == _electionId
+                                          ? Icons.how_to_vote
+                                          : Icons.folder_outlined,
+                                    ),
+                                    title: Text(
+                                      name,
+                                      style: TextStyle(
+                                        fontWeight: id == _electionId
+                                            ? FontWeight.bold
+                                            : FontWeight.normal,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      '${e['organization'] ?? ''}\n'
+                                      'Cập nhật: ${_fmt(e['updated_at'])}',
+                                    ),
+                                    isThreeLine: true,
+                                    onTap: () {
+                                      selectedId = id;
+                                      Navigator.pop(sheetContext);
+                                    },
+                                    trailing: IconButton(
+                                      tooltip: 'Xóa cuộc bầu cử',
+                                      icon: const Icon(
+                                        Icons.delete_outline,
+                                        color: Colors.red,
+                                      ),
+                                      onPressed: () async {
+                                        final confirmed =
+                                            await showDialog<bool>(
+                                          context: sheetContext,
+                                          builder: (dialogContext) =>
+                                              AlertDialog(
+                                            title: const Text(
+                                              'Xóa cuộc bầu cử?',
+                                            ),
+                                            content: Text(
+                                              'Toàn bộ thông tin, ứng cử viên, '
+                                              'phiếu đã nhập và lịch sử sửa của '
+                                              '“$name” sẽ bị xóa vĩnh viễn.',
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(
+                                                  dialogContext,
+                                                  false,
+                                                ),
+                                                child: const Text('Hủy'),
+                                              ),
+                                              FilledButton.icon(
+                                                style: FilledButton.styleFrom(
+                                                  backgroundColor: Colors.red,
+                                                ),
+                                                onPressed: () => Navigator.pop(
+                                                  dialogContext,
+                                                  true,
+                                                ),
+                                                icon: const Icon(Icons.delete),
+                                                label: const Text('Xóa'),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+
+                                        if (confirmed != true) return;
+                                        await AppDatabase.instance
+                                            .deleteElection(id);
+
+                                        if (id == _electionId) {
+                                          final remaining = await AppDatabase
+                                              .instance
+                                              .elections();
+                                          final nextId = remaining.isEmpty
+                                              ? await AppDatabase.instance
+                                                  .createElection()
+                                              : remaining.first['id'] as int;
+                                          if (mounted) {
+                                            await _load(nextId);
+                                          }
+                                        }
+
+                                        setSheetState(() {});
+                                      },
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+
+    if (selectedId != null && selectedId != _electionId) {
+      await _load(selectedId!);
+    }
   }
 
   Future<void> _exportFile() async {
@@ -133,7 +280,7 @@ class _HomePageState extends State<HomePage> {
   @override Widget build(BuildContext context) {
     final title = (_election?['name']?.toString().trim().isNotEmpty ?? false) ? _election!['name'].toString() : 'Cuộc bầu cử chưa đặt tên';
     return Scaffold(
-      appBar: AppBar(title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('KIỂM ĐẾM PHIẾU BẦU MOBILE PRO V3.3', style: TextStyle(fontWeight: FontWeight.bold)), Text(title, style: Theme.of(context).textTheme.bodySmall)]), actions: [PopupMenuButton<String>(tooltip: 'Quản lý cuộc bầu cử', onSelected: (v) { if (v == 'new') _newElection(); if (v == 'open') _importFile(); if (v == 'save') _exportFile(); if (v == 'saved') _chooseElection(); if (v == 'about') _about(); }, itemBuilder: (_) => const [
+      appBar: AppBar(title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('KIỂM ĐẾM PHIẾU BẦU MOBILE PRO V3.4', style: TextStyle(fontWeight: FontWeight.bold)), Text(title, style: Theme.of(context).textTheme.bodySmall)]), actions: [PopupMenuButton<String>(tooltip: 'Quản lý cuộc bầu cử', onSelected: (v) { if (v == 'new') _newElection(); if (v == 'open') _importFile(); if (v == 'save') _exportFile(); if (v == 'saved') _chooseElection(); if (v == 'about') _about(); }, itemBuilder: (_) => const [
         PopupMenuItem(value: 'new', child: ListTile(leading: Icon(Icons.add_box), title: Text('Tạo cuộc bầu cử mới'))),
         PopupMenuItem(value: 'open', child: ListTile(leading: Icon(Icons.folder_open), title: Text('Mở tệp cuộc bầu cử'))),
         PopupMenuItem(value: 'save', child: ListTile(leading: Icon(Icons.save_alt), title: Text('Lưu cuộc bầu cử ra máy'))),
@@ -220,7 +367,19 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  Widget _entry() => BallotEntry(election: _election!, candidates: _candidates, ballotCount: _ballots.length, onSaved: () => _load(_electionId!));
+  Future<void> _onBallotSaved(Map<String, Object?> ballot) async {
+    if (!mounted) return;
+    setState(() {
+      _ballots = [..._ballots, ballot];
+    });
+  }
+
+  Widget _entry() => BallotEntry(
+        election: _election!,
+        candidates: _candidates,
+        ballotCount: _ballots.length,
+        onSaved: _onBallotSaved,
+      );
 
   Widget _ballotList() => ListView(padding: const EdgeInsets.all(12), children: [
     Text('4. DANH SÁCH PHIẾU', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)), const SizedBox(height: 8),
@@ -274,12 +433,10 @@ class _HomePageState extends State<HomePage> {
         ? <String>[
             '/system/fonts/NotoSans-Bold.ttf',
             '/system/fonts/Roboto-Bold.ttf',
-            '/system/fonts/NotoSansCJK-Regular.ttc',
           ]
         : <String>[
             '/system/fonts/NotoSans-Regular.ttf',
             '/system/fonts/Roboto-Regular.ttf',
-            '/system/fonts/NotoSansCJK-Regular.ttc',
           ];
 
     for (final path in candidates) {
@@ -308,9 +465,15 @@ class _HomePageState extends State<HomePage> {
     int blank,
   ) async {
     if (_electionId == null) return;
-    await _saveSetup();
 
     try {
+      await _saveSetup();
+      final currentElection =
+          await AppDatabase.instance.electionById(_electionId!);
+      if (currentElection == null) {
+        throw StateError('Không tìm thấy thông tin cuộc bầu cử.');
+      }
+
       final regularFont = await _loadPdfFont(bold: false);
       pw.Font boldFont;
       try {
@@ -320,171 +483,179 @@ class _HomePageState extends State<HomePage> {
       }
 
       final now = DateTime.now();
-      final electionName = _name.text.trim().isEmpty
-          ? 'CUỘC BẦU CỬ CHƯA ĐẶT TÊN'
-          : _name.text.trim();
-      final organization = _org.text.trim().isEmpty
-          ? 'Chưa nhập'
-          : _org.text.trim();
-      final createdAt = _fmt(_election?['created_at']);
-      final updatedAt = _fmt(_election?['updated_at']);
+      final electionName =
+          (currentElection['name']?.toString().trim().isNotEmpty ?? false)
+              ? currentElection['name'].toString().trim()
+              : 'CUỘC BẦU CỬ CHƯA ĐẶT TÊN';
+      final organization =
+          (currentElection['organization']?.toString().trim().isNotEmpty ??
+                  false)
+              ? currentElection['organization'].toString().trim()
+              : 'Chưa nhập';
+      final createdAt = _fmt(currentElection['created_at']);
+      final updatedAt = _fmt(currentElection['updated_at']);
       final exportedAt = DateFormat('dd/MM/yyyy HH:mm:ss').format(now);
 
-      final doc = pw.Document(
+      pw.TextStyle normal([double size = 10]) =>
+          pw.TextStyle(font: regularFont, fontSize: size);
+      pw.TextStyle bold([double size = 10]) =>
+          pw.TextStyle(font: boldFont, fontSize: size);
+
+      final document = pw.Document(
         title: 'Báo cáo kiểm đếm phiếu bầu - $electionName',
         author: AppConstants.developer,
         creator: AppConstants.fullName,
       );
 
-      final headerStyle = pw.TextStyle(font: boldFont, fontSize: 11);
-      final cellStyle = pw.TextStyle(font: regularFont, fontSize: 10);
-
-      doc.addPage(
+      document.addPage(
         pw.MultiPage(
           pageFormat: PdfPageFormat.a4,
           margin: const pw.EdgeInsets.all(28),
-          theme: pw.ThemeData.withFont(base: regularFont, bold: boldFont),
-          footer: (context) => pw.Container(
+          footer: (pageContext) => pw.Align(
             alignment: pw.Alignment.centerRight,
-            margin: const pw.EdgeInsets.only(top: 8),
             child: pw.Text(
-              'Trang ${context.pageNumber}/${context.pagesCount} • Xuất lúc $exportedAt',
-              style: pw.TextStyle(font: regularFont, fontSize: 8),
+              'Trang ${pageContext.pageNumber} • Xuất lúc $exportedAt',
+              style: normal(8),
             ),
           ),
-          build: (_) => [
-            pw.Center(
-              child: pw.Text(
-                'BÁO CÁO KIỂM ĐẾM PHIẾU BẦU',
-                style: pw.TextStyle(font: boldFont, fontSize: 20),
-                textAlign: pw.TextAlign.center,
+          build: (pageContext) {
+            final rows = ranking.asMap().entries.map((entry) {
+              final item = entry.value;
+              final pct = valid == 0 ? 0.0 : item.votes * 100 / valid;
+              return <String>[
+                '${entry.key + 1}',
+                item.c['name']?.toString() ?? '',
+                '${item.votes}',
+                '${pct.toStringAsFixed(1)}%',
+              ];
+            }).toList();
+
+            return <pw.Widget>[
+              pw.Center(
+                child: pw.Text(
+                  'BÁO CÁO KIỂM ĐẾM PHIẾU BẦU',
+                  style: bold(20),
+                  textAlign: pw.TextAlign.center,
+                ),
               ),
-            ),
-            pw.SizedBox(height: 8),
-            pw.Center(
-              child: pw.Text(
-                electionName,
-                style: pw.TextStyle(font: boldFont, fontSize: 15),
-                textAlign: pw.TextAlign.center,
+              pw.SizedBox(height: 8),
+              pw.Center(
+                child: pw.Text(
+                  electionName,
+                  style: bold(15),
+                  textAlign: pw.TextAlign.center,
+                ),
               ),
-            ),
-            pw.SizedBox(height: 14),
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              decoration: pw.BoxDecoration(
-                border: pw.Border.all(width: 0.7),
-                borderRadius: pw.BorderRadius.circular(4),
+              pw.SizedBox(height: 14),
+              pw.Container(
+                width: double.infinity,
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  border: pw.Border.all(width: 0.7),
+                ),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text('Đơn vị tổ chức: $organization', style: normal()),
+                    pw.Text(
+                      'Ngày giờ tạo cuộc bầu cử: $createdAt',
+                      style: normal(),
+                    ),
+                    pw.Text(
+                      'Cập nhật gần nhất: $updatedAt',
+                      style: normal(),
+                    ),
+                    pw.Text(
+                      'Ngày giờ xuất báo cáo: $exportedAt',
+                      style: normal(),
+                    ),
+                  ],
+                ),
               ),
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text('Đơn vị tổ chức: $organization'),
-                  pw.Text('Ngày giờ tạo cuộc bầu cử: $createdAt'),
-                  pw.Text('Cập nhật gần nhất: $updatedAt'),
-                  pw.Text('Ngày giờ xuất báo cáo: $exportedAt'),
+              pw.SizedBox(height: 14),
+              pw.Text('THỐNG KÊ PHIẾU', style: bold(13)),
+              pw.SizedBox(height: 6),
+              pw.TableHelper.fromTextArray(
+                headers: const ['Nội dung', 'Số lượng'],
+                data: [
+                  [
+                    'Tổng số phiếu theo thiết lập',
+                    '${currentElection['total_ballots'] ?? 0}',
+                  ],
+                  ['Số phiếu đã nhập', '${_ballots.length}'],
+                  ['Phiếu hợp lệ', '$valid'],
+                  ['Phiếu không hợp lệ', '$invalid'],
+                  ['Phiếu trắng', '$blank'],
+                  ['Số ứng cử viên', '${_candidates.length}'],
                 ],
+                headerStyle: bold(10),
+                cellStyle: normal(10),
+                headerDecoration:
+                    const pw.BoxDecoration(color: PdfColors.grey300),
+                columnWidths: const {
+                  0: pw.FlexColumnWidth(3),
+                  1: pw.FlexColumnWidth(1),
+                },
               ),
-            ),
-            pw.SizedBox(height: 14),
-            pw.Text('THỐNG KÊ PHIẾU', style: pw.TextStyle(font: boldFont, fontSize: 13)),
-            pw.SizedBox(height: 6),
-            pw.TableHelper.fromTextArray(
-              headers: const ['Nội dung', 'Số lượng'],
-              data: [
-                ['Tổng số phiếu theo thiết lập', _total.text],
-                ['Số phiếu đã nhập', '${_ballots.length}'],
-                ['Phiếu hợp lệ', '$valid'],
-                ['Phiếu không hợp lệ', '$invalid'],
-                ['Phiếu trắng', '$blank'],
-                ['Số người được bầu', '${_candidates.length}'],
-              ],
-              headerStyle: headerStyle,
-              cellStyle: cellStyle,
-              headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
-              cellAlignment: pw.Alignment.centerLeft,
-              columnWidths: {
-                0: const pw.FlexColumnWidth(3),
-                1: const pw.FlexColumnWidth(1),
-              },
-            ),
-            pw.SizedBox(height: 16),
-            pw.Text('XẾP HẠNG KẾT QUẢ', style: pw.TextStyle(font: boldFont, fontSize: 13)),
-            pw.SizedBox(height: 6),
-            pw.TableHelper.fromTextArray(
-              headers: const ['Hạng', 'Họ và tên', 'Số phiếu', 'Tỷ lệ'],
-              data: ranking.asMap().entries.map((entry) {
-                final item = entry.value;
-                final pct = valid == 0 ? 0.0 : item.votes * 100 / valid;
-                return [
-                  '${entry.key + 1}',
-                  '${item.c['name']}',
-                  '${item.votes}',
-                  '${pct.toStringAsFixed(1)}%',
-                ];
-              }).toList(),
-              headerStyle: headerStyle,
-              cellStyle: cellStyle,
-              headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
-              cellAlignment: pw.Alignment.centerLeft,
-              columnWidths: {
-                0: const pw.FlexColumnWidth(0.7),
-                1: const pw.FlexColumnWidth(3),
-                2: const pw.FlexColumnWidth(1),
-                3: const pw.FlexColumnWidth(1),
-              },
-            ),
-            pw.SizedBox(height: 24),
-            pw.Align(
-              alignment: pw.Alignment.centerRight,
-              child: pw.Column(
-                children: [
-                  pw.Text('NGƯỜI LẬP BÁO CÁO', style: pw.TextStyle(font: boldFont)),
-                  pw.SizedBox(height: 42),
-                  pw.Text('(Ký và ghi rõ họ tên)'),
-                ],
+              pw.SizedBox(height: 16),
+              pw.Text('XẾP HẠNG KẾT QUẢ', style: bold(13)),
+              pw.SizedBox(height: 6),
+              pw.TableHelper.fromTextArray(
+                headers: const ['Hạng', 'Họ và tên', 'Số phiếu', 'Tỷ lệ'],
+                data: rows,
+                headerStyle: bold(10),
+                cellStyle: normal(10),
+                headerDecoration:
+                    const pw.BoxDecoration(color: PdfColors.grey300),
+                columnWidths: const {
+                  0: pw.FlexColumnWidth(0.7),
+                  1: pw.FlexColumnWidth(3),
+                  2: pw.FlexColumnWidth(1),
+                  3: pw.FlexColumnWidth(1),
+                },
               ),
-            ),
-          ],
+              pw.SizedBox(height: 26),
+              pw.Align(
+                alignment: pw.Alignment.centerRight,
+                child: pw.Column(
+                  children: [
+                    pw.Text('NGƯỜI LẬP BÁO CÁO', style: bold()),
+                    pw.SizedBox(height: 42),
+                    pw.Text('(Ký và ghi rõ họ tên)', style: normal()),
+                  ],
+                ),
+              ),
+            ];
+          },
         ),
       );
 
-      final bytes = await doc.save();
+      final bytes = await document.save();
       final fileName =
-          '${_safeFileName(electionName)}_${DateFormat('yyyyMMdd_HHmmss').format(now)}.pdf';
+          '${_safeFileName(electionName)}_'
+          '${DateFormat('yyyyMMdd_HHmmss').format(now)}.pdf';
 
-      final tempDir = await getTemporaryDirectory();
-      final pdfFile = File(p.join(tempDir.path, fileName));
-      await pdfFile.writeAsBytes(bytes, flush: true);
-
-      if (!mounted) return;
-
-      final renderObject = context.findRenderObject();
-      final shareOrigin = renderObject is RenderBox
-          ? renderObject.localToGlobal(Offset.zero) & renderObject.size
-          : null;
-
-      await SharePlus.instance.share(
-        ShareParams(
-          title: 'Lưu báo cáo kiểm đếm phiếu bầu',
-          subject: electionName,
-          text:
-              'Chọn Tệp / My Files / Files để lưu PDF vào điện thoại.',
-          files: [XFile(pdfFile.path, mimeType: 'application/pdf')],
-          sharePositionOrigin: shareOrigin,
-        ),
+      await Printing.sharePdf(
+        bytes: bytes,
+        filename: fileName,
       );
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'PDF đã được tạo. Chọn Tệp / My Files trong bảng chia sẻ để lưu.',
+            'PDF đã tạo xong. Chọn Tệp / My Files / Files để lưu vào điện thoại.',
           ),
         ),
       );
-    } catch (error) {
+    } catch (error, stackTrace) {
+      debugPrint('PDF export error: $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (mounted) {
-        _error('Không thể xuất PDF: $error');
+        _error(
+          'Không thể xuất PDF.\n'
+          'Chi tiết: $error',
+        );
       }
     }
   }
@@ -494,7 +665,7 @@ class _HomePageState extends State<HomePage> {
 
 class BallotEntry extends StatefulWidget {
   const BallotEntry({super.key, required this.election, required this.candidates, required this.ballotCount, required this.onSaved});
-  final Map<String, Object?> election; final List<Map<String, Object?>> candidates; final int ballotCount; final Future<void> Function() onSaved;
+  final Map<String, Object?> election; final List<Map<String, Object?>> candidates; final int ballotCount; final Future<void> Function(Map<String, Object?> ballot) onSaved;
   @override State<BallotEntry> createState() => _BallotEntryState();
 }
 
@@ -515,9 +686,36 @@ class _BallotEntryState extends State<BallotEntry> {
     final total = widget.election['total_ballots'] as int? ?? 0;
     if (total > 0 && widget.ballotCount >= total) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã nhập đủ tổng số phiếu. Hãy sửa tổng số phiếu trong Thiết lập.'))); return; }
     final result = blank ? (false, 'PHIẾU TRẮNG', List<int>.generate(widget.candidates.length, (i) => i + 1)) : parse();
-    await AppDatabase.instance.addBallot(widget.election['id'] as int, result.$3, result.$1, result.$2);
-    input.clear(); excluded.clear(); setState(() {}); await widget.onSaved();
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.$1 ? 'Đã ghi phiếu hợp lệ' : 'Đã ghi phiếu không hợp lệ: ${result.$2}')));
+    final ballotId = await AppDatabase.instance.addBallot(
+      widget.election['id'] as int,
+      result.$3,
+      result.$1,
+      result.$2,
+    );
+    final savedBallot = await AppDatabase.instance.ballotById(ballotId);
+
+    input.clear();
+    excluded.clear();
+    if (mounted) {
+      setState(() {});
+    }
+
+    if (savedBallot != null) {
+      await widget.onSaved(savedBallot);
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(milliseconds: 700),
+          content: Text(
+            result.$1
+                ? 'Đã ghi phiếu hợp lệ'
+                : 'Đã ghi phiếu không hợp lệ: ${result.$2}',
+          ),
+        ),
+      );
+    }
   }
   @override Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(12), children: [
     Row(children: [Expanded(child: Text('3. NHẬP PHIẾU', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold))), SegmentedButton<bool>(segments: const [ButtonSegment(value: true, label: Text('Nhập số')), ButtonSegment(value: false, label: Text('Tích chọn'))], selected: {numberMode}, onSelectionChanged: (s) => setState(() => numberMode = s.first))]),
